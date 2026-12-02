@@ -31,7 +31,14 @@ label{font-size:14px;color:var(--mute);display:block}
 input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
 input,select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
 input[type=color]{padding:4px}
-select[multiple]{min-height:170px;padding:6px}
+.picks{border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-height:260px;overflow:auto;background:var(--bg)}
+.picks h4{margin:8px 0 2px;font-size:13px;color:var(--mute);font-weight:600}
+.picks label{display:flex;align-items:center;gap:8px;min-height:34px;color:var(--ink);font-size:15px;cursor:pointer}
+.picks input{width:18px;min-height:18px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.hexrow{display:flex;gap:6px}.hexrow input[type=text]{font-family:ui-monospace,monospace;text-transform:lowercase}
+.hexrow input[type=color]{width:48px;flex:none;padding:4px;cursor:pointer}
+.hexrow input.bad{border-color:var(--dn)}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}.chk input{width:20px;min-height:20px}
 textarea{width:100%;min-height:110px;font:12.5px/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px}
 button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
@@ -57,7 +64,7 @@ th.n,td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <body>
 <header class="band top"><div class="wrap">
   <h1>Commodity price widgets</h1>
-  <p class="sub">Each widget is a small page that reads prices refreshed automatically every day from the U.S. EIA (daily oil and gas) and the World Bank (monthly averages for metals, agriculture and other energy). Pick a commodity, set the look, and paste the iframe code into a dashboard.</p>
+  <p class="sub">Pick a commodity, set the look, copy the embed code and paste it into an HTML widget on a Valona dashboard. Widgets update themselves every day with data from the U.S. EIA (daily oil and gas) and the World Bank (monthly averages for metals, agriculture and other energy).</p>
   <div class="stat" id="stat"></div>
 </div></header>
 
@@ -75,17 +82,32 @@ th.n,td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <div class="seg" role="group" aria-label="Widget type"><button id="mOne" aria-pressed="true">One commodity</button><button id="mList" aria-pressed="false">List of several</button></div>
       <div class="f">
         <div class="w" id="oneBox"><label for="sel">Commodity</label><select id="sel"></select></div>
-        <div class="w" id="listBox" hidden><label for="multi">Commodities (hold Ctrl or Cmd to pick several)</label><select id="multi" multiple></select></div>
+        <div class="w" id="listBox" hidden><label>Commodities in the widget <span id="nSel"></span></label><div class="picks" id="multi"></div></div>
         <div><label for="th">Theme</label><select id="th"><option value="light">Light</option><option value="dark">Dark</option></select></div>
         <div><label for="sz">Size</label><select id="sz"><option value="std">Standard</option><option value="compact">Compact</option></select></div>
         <div><label for="wd">Max width (px)</label><input id="wd" type="number" value="340" min="200" step="10"></div>
-        <div><label for="ac">Accent</label><input id="ac" type="color" value="#e0a526"></div>
         <label class="chk"><input type="checkbox" id="tr" checked> Show trend line</label>
-        <div class="w"><label for="base">Widget address (where the widget files are hosted)</label><input id="base" spellcheck="false"></div>
       </div>
-      <p class="meta">The address defaults to wherever this page is hosted. Valona dashboards only show iframes from approved domains, so ask Customer Support to add this domain to your platform's iframe whitelist once.</p>
+      <h2 style="margin-top:18px">Colours</h2>
+      <p class="meta" style="margin-top:-6px">Type a hex code (e.g. 0f3b4c) or pick a colour. Leave empty to use the theme default.</p>
+      <div class="cols" id="cols"></div>
+      <div class="acts"><button id="resetCols">Reset colours</button></div>
+      <p class="meta">The code always points to the live widgets, so a widget you paste today keeps updating by itself.</p>
     </section>
   </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Adding a widget to a dashboard</h2>
+    <ol style="margin:0 0 12px;padding-left:22px">
+      <li>Copy the embed code above, or use <b>Copy</b> next to any commodity below.</li>
+      <li>On the dashboard, add an <b>HTML widget</b> and paste the code into it. Save.</li>
+      <li>If the widget shows as an empty box, that platform hasn't whitelisted the widget address yet. Send Customer Support the message below (once per platform).</li>
+    </ol>
+    <label for="msg">Message for Customer Support</label>
+    <textarea id="msg" style="min-height:96px;font:inherit;font-size:14px">Hi, could you please add market-insights-lab.github.io to the iframe whitelist on [platform].valona.app? We're embedding commodity price widgets (our own design, data from the U.S. EIA and World Bank) as iframes on dashboards. They're static pages with no login or tracking. Thanks!</textarea>
+    <div class="acts"><button id="copyMsg">Copy message</button></div>
+    <p class="meta">Daily prices (oil and gas) are the previous business day's close. Monthly prices are monthly averages, published early each month. Every widget shows its source and date.</p>
+  </section>
 
   <h2 style="margin-top:32px">All commodities</h2>
   <div class="card scroll"><table>
@@ -106,16 +128,26 @@ function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");cle
 let D=null,mode="one";
 const KEY="cw-builder-v1";
 let P={};try{P=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-$("base").value=P.base||location.href.replace(/[^/]*([?#].*)?$/,"");
-["th","sz","wd"].forEach(k=>{if(P[k])$(k).value=P[k]});if(P.ac)$("ac").value=P.ac;if(P.tr===false)$("tr").checked=false;
+const BASE="https://market-insights-lab.github.io/commodity-widgets/";
+["th","sz","wd"].forEach(k=>{if(P[k])$(k).value=P[k]});if(P.tr===false)$("tr").checked=false;
 
-function ids(){return mode==="one"?[$("sel").value]:[...$("multi").selectedOptions].map(o=>o.value)}
+const COLS=[["accent","Accent (top line)","e0a526"],["bg","Background","ffffff"],["text","Text","122027"],["muted","Small text","5b6b73"],["border","Border","e2e7ea"],["up","Rise","0a7f5f"],["down","Fall","c63b33"]];
+const norm=v=>{v=String(v||"").trim().replace(/^#/,"").toLowerCase();return /^([0-9a-f]{3}|[0-9a-f]{6})$/.test(v)?v:null};
+const full=v=>v.length===3?v.split("").map(c=>c+c).join(""):v;
+$("cols").innerHTML=COLS.map(([k,l,d])=>`<div><label for="hx-${k}">${l}</label><div class="hexrow"><input type="text" id="hx-${k}" placeholder="${d}" maxlength="7" spellcheck="false" autocomplete="off"><input type="color" id="pk-${k}" value="#${d}" aria-label="${l} colour picker"></div></div>`).join("");
+const colVals={};
+COLS.forEach(([k,,d])=>{const t=$("hx-"+k),c=$("pk-"+k);
+  const v=norm((P.cols||{})[k]);if(v){t.value=v;c.value="#"+full(v);colVals[k]=v}
+  t.addEventListener("input",()=>{const v=norm(t.value);t.classList.toggle("bad",!!t.value.trim()&&!v);if(v){colVals[k]=v;c.value="#"+full(v)}else delete colVals[k];render()});
+  c.addEventListener("input",()=>{const v=c.value.slice(1);t.value=v;t.classList.remove("bad");colVals[k]=v;render()});});
+$("resetCols").onclick=()=>{COLS.forEach(([k,,d])=>{$("hx-"+k).value="";$("hx-"+k).classList.remove("bad");$("pk-"+k).value="#"+d;delete colVals[k]});render()};
+function ids(){return mode==="one"?[$("sel").value]:[...$("multi").querySelectorAll("input:checked")].map(o=>o.value)}
 function url(list){
-  const b=$("base").value.trim().replace(/\/?$/,"/");
+  const b=BASE;
   const q=new URLSearchParams({c:list.join(",")});
   if($("th").value!=="light")q.set("theme",$("th").value);
   if($("sz").value!=="std")q.set("size",$("sz").value);
-  const ac=$("ac").value.replace("#","");if(ac!=="e0a526")q.set("accent",ac);
+  COLS.forEach(([k])=>{if(colVals[k])q.set(k,colVals[k])});
   if(!$("tr").checked)q.set("trend","0");
   return b+"widget.html?"+q.toString().replace(/%2C/g,",")}
 function height(n){if(n>1)return 46+n*52;const c=$("sz").value==="compact",t=$("tr").checked;return (c?118:134)+(t?(c?50:66):0)}
@@ -131,7 +163,8 @@ function render(){
   $("stage").className="stage"+($("th").value==="dark"?" dk":"");
   $("pvTitle").textContent="Preview: "+list.map(id=>D.items.find(i=>i.id===id)?.name).join(", ");
   $("code").value=embed(list);
-  P={base:$("base").value,th:$("th").value,sz:$("sz").value,wd:$("wd").value,ac:$("ac").value,tr:$("tr").checked};
+  P={th:$("th").value,sz:$("sz").value,wd:$("wd").value,tr:$("tr").checked,cols:{...colVals}};
+  if(mode==="list")$("nSel").textContent=`(${list.length} selected)`;
   try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}
 }
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){$("code").value=t;$("code").select();toast("Select the code and copy it manually")}}
@@ -141,8 +174,8 @@ fetch("data.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{
   D=d;
   const secs=[...new Set(d.items.map(i=>i.sector))];
   const opts=secs.map(s=>`<optgroup label="${esc(s)}">${d.items.filter(i=>i.sector===s).map(i=>`<option value="${esc(i.id)}">${esc(i.name)} (${i.freq})</option>`).join("")}</optgroup>`).join("");
-  $("sel").innerHTML=opts;$("multi").innerHTML=opts;
-  ["brent","wti","gold","copper"].forEach(id=>{const o=$("multi").querySelector(`option[value="${id}"]`);if(o)o.selected=true});
+  $("sel").innerHTML=opts;
+  $("multi").innerHTML=secs.map(s=>`<h4>${esc(s)}</h4>`+d.items.filter(i=>i.sector===s).map(i=>`<label><input type="checkbox" value="${esc(i.id)}"${["brent","wti","gold","copper"].includes(i.id)?" checked":""}> ${esc(i.name)} <span class="meta">(${i.freq})</span></label>`).join("")).join("");
   const daily=d.items.filter(i=>i.freq==="daily"),last=daily[0]?.hist.at(-1)[0];
   $("stat").innerHTML=`<span><b>${d.items.length}</b>commodities</span><span><b>${last?fD(last):"–"}</b>latest daily close</span><span><b>${esc(d.worldBankUpdated||"–")}</b>World Bank update</span><span><b>${fD(d.generated.slice(0,10))}</b>data refreshed</span>`;
   $("rows").innerHTML=d.items.map(i=>{const h=i.hist,l=h.at(-1)[1],p=h.at(-2)[1],pc=(l-p)/p*100,up=pc>=0;
@@ -151,8 +184,9 @@ fetch("data.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{
 }).catch(()=>{$("rows").innerHTML='<tr><td colspan="6" class="meta">Could not load data.json.</td></tr>'});
 
 $("mOne").onclick=()=>setMode("one");$("mList").onclick=()=>setMode("list");
-["sel","multi","th","sz","tr","ac"].forEach(k=>$(k).addEventListener("change",render));
-["wd","base"].forEach(k=>$(k).addEventListener("input",render));
+["sel","multi","th","sz","tr"].forEach(k=>$(k).addEventListener("change",render));
+$("wd").addEventListener("input",render);
+$("copyMsg").onclick=()=>copy($("msg").value,"Message copied");
 $("copy").onclick=()=>copy($("code").value,"Embed code copied");
 $("rows").onclick=e=>{const b=e.target.closest("button[data-c]");if(b)copy(embed([b.dataset.c]),"Embed code copied")};
 }

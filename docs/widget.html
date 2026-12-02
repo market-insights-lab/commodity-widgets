@@ -9,7 +9,8 @@
 <style>
 /* Embeddable price card. URL options:
    c=brent            one commodity (id from data.json), or c=brent,wti,gold for a list
-   theme=light|dark   size=std|compact   accent=e0a526 (hex, no #)   trend=0 hides the line
+   theme=light|dark   size=std|compact   trend=0 hides the line
+   colours as hex without #: accent, bg, text, muted, border, up (rise), down (fall)
    Data comes from data.json next to this file, refreshed by the scheduled update. */
 :root{--bg:#fff;--ink:#122027;--mute:#5b6b73;--line:#e2e7ea;--up:#0a7f5f;--dn:#c63b33;--upbg:#e3f4ee;--dnbg:#fbe7e5;--ac:#e0a526}
 .dark{--bg:#111c22;--ink:#e8f0f3;--mute:#93a6ae;--line:#24363f;--up:#3fcf9e;--dn:#ff7a70;--upbg:rgba(63,207,158,.14);--dnbg:rgba(255,122,112,.14)}
@@ -48,7 +49,9 @@ const ids=(q.get("c")||"brent").toLowerCase().split(",").map(s=>s.trim()).filter
 const w=document.getElementById("w");
 if(q.get("theme")==="dark")document.body.classList.add("dark");
 if(q.get("size")==="compact")document.body.classList.add("compact");
-const ac=q.get("accent");if(ac&&/^[0-9a-f]{3,8}$/i.test(ac))document.documentElement.style.setProperty("--ac","#"+ac);
+const hex=v=>v&&/^[0-9a-f]{3}([0-9a-f]{3})?([0-9a-f]{2})?$/i.test(v)?"#"+v:null;
+const tint=c=>`color-mix(in srgb, ${c} 14%, transparent)`;
+[["accent","--ac"],["bg","--bg"],["text","--ink"],["muted","--mute"],["border","--line"],["up","--up"],["down","--dn"]].forEach(([k,v])=>{const c=hex(q.get(k));if(c){document.body.style.setProperty(v,c);if(k==="up")document.body.style.setProperty("--upbg",tint(c));if(k==="down")document.body.style.setProperty("--dnbg",tint(c))}});
 const showTrend=q.get("trend")!=="0";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>{const a=Math.abs(v);return v.toLocaleString("en-US",{maximumFractionDigits:a>=1000?0:a>=100?1:2,minimumFractionDigits:a>=1000?0:a>=100?1:2})};
