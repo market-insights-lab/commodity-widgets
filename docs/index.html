@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commodity Widgets</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet workbench for making embeddable price cards
+   IDEA: a price sheet you cut cards from, each with its own embed code
+   PICTURE: the live widget preview, large, beside its settings and code
+   COLOUR and TYPE: petrol band, white workbench, gold for actions; IBM Plex Sans
+   LAYOUT: band with status, editor (preview + settings + code), then the full price list */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f6,#0b1418);--card:light-dark(#fff,#13212a);--ink:light-dark(#122027,#e6eef1);--mute:light-dark(#5b6b73,#93a6ae);--line:light-dark(#dfe5e8,#223540);--band:light-dark(#0f3b4c,#0a2a36);--gold:#e0a526;--check:light-dark(#e9edef,#18262e);--up:light-dark(#0a7f5f,#3fcf9e);--dn:light-dark(#c63b33,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,44px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#eaf4f7}
+h1{font:700 clamp(32px,4.4vw,46px)/1.05 "IBM Plex Sans Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 "IBM Plex Sans Condensed",sans-serif;margin:0 0 10px}
+.sub{margin:0;opacity:.85;max-width:70ch}
+.stat{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:18px;font-size:14px;opacity:.9}.stat b{display:block;font-size:20px}
+.ed{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.stage{display:grid;place-items:center;min-height:280px;border-radius:8px;padding:24px;background:repeating-conic-gradient(var(--check) 0 25%,transparent 0 50%) 0 0/20px 20px}
+.stage.dk{background:#0e171c}
+.stage iframe{border:0;width:100%;display:block}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.f .w{grid-column:1/-1}
+label{font-size:14px;color:var(--mute);display:block}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
+input[type=color]{padding:4px}
+select[multiple]{min-height:170px;padding:6px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}.chk input{width:20px;min-height:20px}
+textarea{width:100%;min-height:110px;font:12.5px/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--gold);border-color:var(--gold);color:#1b1404;font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.meta{font-size:14px;color:var(--mute)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mute);font-weight:500;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.n,td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:8px;transition:transform .25s}
+.toast.show{transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:860px){.ed{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hide-s{display:none}table{font-size:14px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Commodity price widgets</h1>
+  <p class="sub">Each widget is a small page that reads prices refreshed automatically every day from the U.S. EIA (daily oil and gas) and the World Bank (monthly averages for metals, agriculture and other energy). Pick a commodity, set the look, and paste the iframe code into a dashboard.</p>
+  <div class="stat" id="stat"></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="ed">
+    <section class="card">
+      <h2 id="pvTitle">Preview</h2>
+      <div class="stage" id="stage"><iframe id="pv" title="Widget preview"></iframe></div>
+      <label for="code" style="margin-top:14px">Embed code</label>
+      <textarea id="code" readonly></textarea>
+      <div class="acts"><button class="pri" id="copy">Copy embed code</button></div>
+    </section>
+    <section class="card">
+      <h2>Settings</h2>
+      <div class="seg" role="group" aria-label="Widget type"><button id="mOne" aria-pressed="true">One commodity</button><button id="mList" aria-pressed="false">List of several</button></div>
+      <div class="f">
+        <div class="w" id="oneBox"><label for="sel">Commodity</label><select id="sel"></select></div>
+        <div class="w" id="listBox" hidden><label for="multi">Commodities (hold Ctrl or Cmd to pick several)</label><select id="multi" multiple></select></div>
+        <div><label for="th">Theme</label><select id="th"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+        <div><label for="sz">Size</label><select id="sz"><option value="std">Standard</option><option value="compact">Compact</option></select></div>
+        <div><label for="wd">Max width (px)</label><input id="wd" type="number" value="340" min="200" step="10"></div>
+        <div><label for="ac">Accent</label><input id="ac" type="color" value="#e0a526"></div>
+        <label class="chk"><input type="checkbox" id="tr" checked> Show trend line</label>
+        <div class="w"><label for="base">Widget address (where the widget files are hosted)</label><input id="base" spellcheck="false"></div>
+      </div>
+      <p class="meta">The address defaults to wherever this page is hosted. Valona dashboards only show iframes from approved domains, so ask Customer Support to add this domain to your platform's iframe whitelist once.</p>
+    </section>
+  </div>
+
+  <h2 style="margin-top:32px">All commodities</h2>
+  <div class="card scroll"><table>
+    <thead><tr><th>Commodity</th><th class="n">Latest</th><th class="n">Change</th><th class="hide-s">As of</th><th class="hide-s">Source</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="meta">Loading prices…</td></tr></tbody>
+  </table></div>
+  <p class="meta">Sources: U.S. Energy Information Administration spot prices (public domain); World Bank Commodity Price Data, "Pink Sheet" (CC BY 4.0). Monthly figures are monthly averages, not live prices.</p>
+</div></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=v=>{const a=Math.abs(v);return v.toLocaleString("en-US",{maximumFractionDigits:a>=1000?0:a>=100?1:2,minimumFractionDigits:a>=1000?0:a>=100?1:2})};
+const fD=(d,m)=>new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",m?{month:"short",year:"numeric",timeZone:"UTC"}:{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1800)}
+let D=null,mode="one";
+const KEY="cw-builder-v1";
+let P={};try{P=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+$("base").value=P.base||location.href.replace(/[^/]*([?#].*)?$/,"");
+["th","sz","wd"].forEach(k=>{if(P[k])$(k).value=P[k]});if(P.ac)$("ac").value=P.ac;if(P.tr===false)$("tr").checked=false;
+
+function ids(){return mode==="one"?[$("sel").value]:[...$("multi").selectedOptions].map(o=>o.value)}
+function url(list){
+  const b=$("base").value.trim().replace(/\/?$/,"/");
+  const q=new URLSearchParams({c:list.join(",")});
+  if($("th").value!=="light")q.set("theme",$("th").value);
+  if($("sz").value!=="std")q.set("size",$("sz").value);
+  const ac=$("ac").value.replace("#","");if(ac!=="e0a526")q.set("accent",ac);
+  if(!$("tr").checked)q.set("trend","0");
+  return b+"widget.html?"+q.toString().replace(/%2C/g,",")}
+function height(n){if(n>1)return 46+n*52;const c=$("sz").value==="compact",t=$("tr").checked;return (c?118:134)+(t?(c?50:66):0)}
+function embed(list){
+  const names=list.map(id=>D.items.find(i=>i.id===id)?.name||id).join(", ");
+  return `<iframe src="${esc(url(list))}" title="${esc(names)} price" style="width:100%;max-width:${+$("wd").value||340}px;height:${height(list.length)}px;border:0" loading="lazy"></iframe>`}
+function render(){
+  if(!D)return;
+  let list=ids();if(!list.length)list=[D.items[0].id];
+  const src=url(list);
+  $("pv").src=src.replace(/^.*widget\.html/,"widget.html");
+  $("pv").style.height=height(list.length)+"px";$("pv").style.maxWidth=(+$("wd").value||340)+"px";
+  $("stage").className="stage"+($("th").value==="dark"?" dk":"");
+  $("pvTitle").textContent="Preview: "+list.map(id=>D.items.find(i=>i.id===id)?.name).join(", ");
+  $("code").value=embed(list);
+  P={base:$("base").value,th:$("th").value,sz:$("sz").value,wd:$("wd").value,ac:$("ac").value,tr:$("tr").checked};
+  try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}
+}
+async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){$("code").value=t;$("code").select();toast("Select the code and copy it manually")}}
+function setMode(m){mode=m;$("mOne").setAttribute("aria-pressed",m==="one");$("mList").setAttribute("aria-pressed",m==="list");$("oneBox").hidden=m!=="one";$("listBox").hidden=m!=="list";render()}
+
+fetch("data.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{
+  D=d;
+  const secs=[...new Set(d.items.map(i=>i.sector))];
+  const opts=secs.map(s=>`<optgroup label="${esc(s)}">${d.items.filter(i=>i.sector===s).map(i=>`<option value="${esc(i.id)}">${esc(i.name)} (${i.freq})</option>`).join("")}</optgroup>`).join("");
+  $("sel").innerHTML=opts;$("multi").innerHTML=opts;
+  ["brent","wti","gold","copper"].forEach(id=>{const o=$("multi").querySelector(`option[value="${id}"]`);if(o)o.selected=true});
+  const daily=d.items.filter(i=>i.freq==="daily"),last=daily[0]?.hist.at(-1)[0];
+  $("stat").innerHTML=`<span><b>${d.items.length}</b>commodities</span><span><b>${last?fD(last):"–"}</b>latest daily close</span><span><b>${esc(d.worldBankUpdated||"–")}</b>World Bank update</span><span><b>${fD(d.generated.slice(0,10))}</b>data refreshed</span>`;
+  $("rows").innerHTML=d.items.map(i=>{const h=i.hist,l=h.at(-1)[1],p=h.at(-2)[1],pc=(l-p)/p*100,up=pc>=0;
+    return `<tr><td><b>${esc(i.name)}</b><div class="meta">${esc(i.unit)}</div></td><td class="n">${fmt(l)}</td><td class="n ${up?"up":"dn"}">${up?"+":"−"}${Math.abs(pc).toFixed(2)}%</td><td class="hide-s">${i.freq==="daily"?fD(h.at(-1)[0]):fD(h.at(-1)[0],1)+" avg"}</td><td class="hide-s meta">${esc(i.source)}</td><td class="n"><button data-c="${esc(i.id)}">Copy<span class="hide-s"> embed</span></button></td></tr>`}).join("");
+  render();
+}).catch(()=>{$("rows").innerHTML='<tr><td colspan="6" class="meta">Could not load data.json.</td></tr>'});
+
+$("mOne").onclick=()=>setMode("one");$("mList").onclick=()=>setMode("list");
+["sel","multi","th","sz","tr","ac"].forEach(k=>$(k).addEventListener("change",render));
+["wd","base"].forEach(k=>$(k).addEventListener("input",render));
+$("copy").onclick=()=>copy($("code").value,"Embed code copied");
+$("rows").onclick=e=>{const b=e.target.closest("button[data-c]");if(b)copy(embed([b.dataset.c]),"Embed code copied")};
+}
+</script>
+</body>
+</html>
